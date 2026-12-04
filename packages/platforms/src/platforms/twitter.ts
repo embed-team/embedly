@@ -128,11 +128,12 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function resolveMediaUrl(media: { type: string; url?: string }) {
-  if (media.type === "gif" && media.url?.startsWith("https://video.twimg.com/tweet_video/")) {
-    return media.url
-      .replace("https://video.twimg.com/", "https://gif.fxtwitter.com/")
-      .replace(/\.mp4$/, ".gif");
-  }
+  // Disabled while FXTwitter's GIF endpoint is unavailable.
+  // if (media.type === "gif" && media.url?.startsWith("https://video.twimg.com/tweet_video/")) {
+  //   return media.url
+  //     .replace("https://video.twimg.com/", "https://gif.fxtwitter.com/")
+  //     .replace(/\.mp4$/, ".gif");
+  // }
 
   return media.url ?? "";
 }
