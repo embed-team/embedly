@@ -20,3 +20,14 @@ tsconfig.tsbuildinfo
 .DS_Store
 .turbo
 .env
+.env.*
+**/.env
+**/.env.*
+**/.dev.vars*
+**/.wrangler
+**/.output
+**/.source
+**/.tanstack
+**/.nitro
+**/.cache
+apps/animated/wasm/.build
