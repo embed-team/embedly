@@ -144,6 +144,11 @@ export const EmbedlyErrors = {
 } as const satisfies Record<string, EmbedlyErrorEvent>;
 
 export const EmbedlyLogs = {
+  AnimatedConvert: {
+    type: "animated.convert",
+    title: "Animation converted.",
+    detail: "Converted a source video to animated WebP.",
+  },
   ApiScrape: {
     type: "api.scrape",
     title: "API scrape.",

@@ -1,0 +1,25 @@
+{
+  "name": "@embedly/animated",
+  "version": "0.15.3",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy --minify",
+    "build:wasm": "make -C wasm",
+    "cf-typegen": "wrangler types --env-interface CloudflareBindings"
+  },
+  "dependencies": {
+    "@bjorn3/browser_wasi_shim": "0.4.2",
+    "@embedly/logging": "workspace:*",
+    "@safewords/wasm-h26x": "https://github.com/safewords/wasm-h26x/releases/download/v0.1.1/safewords-wasm-h26x-0.1.1.tgz",
+    "hono": "^4.13.8"
+  },
+  "devDependencies": {
+    "@embedly/config": "workspace:*",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "wrangler": "^4.162.0"
+  }
+}

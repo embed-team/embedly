@@ -51,6 +51,37 @@ importers:
         specifier: 'catalog:'
         version: 6.0.3
 
+  apps/animated:
+    dependencies:
+      '@bjorn3/browser_wasi_shim':
+        specifier: 0.4.2
+        version: 0.4.2
+      '@embedly/logging':
+        specifier: workspace:*
+        version: link:../../packages/logging
+      '@safewords/wasm-h26x':
+        specifier: https://github.com/safewords/wasm-h26x/releases/download/v0.1.1/safewords-wasm-h26x-0.1.1.tgz
+        version: https://github.com/safewords/wasm-h26x/releases/download/v0.1.1/safewords-wasm-h26x-0.1.1.tgz
+      hono:
+        specifier: ^4.13.8
+        version: 4.13.8
+    devDependencies:
+      '@embedly/config':
+        specifier: workspace:*
+        version: link:../../packages/config
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.9.7
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.47.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.78.0
+      wrangler:
+        specifier: ^4.162.0
+        version: 4.162.0(@types/node@25.9.7)
+
   apps/api:
     dependencies:
       '@embedly/logging':
@@ -527,6 +558,9 @@ packages:
   '@babel/types@7.29.8':
     resolution: {integrity: sha512-Vj1jF3cPfxg7OAfoI7QnVKLoILlm2JF9pnVHrX8qx7AHMiYWT+NDAA7jChlNgRS4WTLc/fD1lXLmPixluj+3Gg==}
     engines: {node: '>=6.9.0'}
+
+  '@bjorn3/browser_wasi_shim@0.4.2':
+    resolution: {integrity: sha512-/iHkCVUG3VbcbmEHn5iIUpIrh7a7WPiwZ3sHy4HZKZzBdSadwdddYDZAII2zBvQYV0Lfi8naZngPCN7WPHI/hA==}
 
   '@changesets/apply-release-plan@7.1.1':
     resolution: {integrity: sha512-9qPCm/rLx/xoOFXIHGB229+4GOL76S4MC+7tyOuTsR6+1jYlfFDQORdvwR5hDA6y4FL2BPt3qpbcQIS+dW85LA==}
@@ -2310,6 +2344,11 @@ packages:
 
   '@rolldown/pluginutils@1.0.1':
     resolution: {integrity: sha512-2j9bGt5Jh8hj+vPtgzPtl72j0yRxHAyumoo6TNfAjsLB04UtpSvPbPcDcBMxz7n+9CYB0c1GxQFxYRg2jimqGw==}
+
+  '@safewords/wasm-h26x@https://github.com/safewords/wasm-h26x/releases/download/v0.1.1/safewords-wasm-h26x-0.1.1.tgz':
+    resolution: {integrity: sha512-kCjy8m7hmdEHIhPIPumEMAYHi3E/cJ1K8W+T0xHD4rZOsw6Sg7fgoQfULL3u0WvkUW6QFs4PSXko/X81bAQXqQ==, tarball: https://github.com/safewords/wasm-h26x/releases/download/v0.1.1/safewords-wasm-h26x-0.1.1.tgz}
+    version: 0.1.1
+    engines: {node: '>=20'}
 
   '@sapphire/async-queue@1.5.5':
     resolution: {integrity: sha512-cvGzxbba6sav2zZkH8GPf2oGk9yYoD5qrNWdu9fRehifgnFZJMV+nuy2nON2roRO4yQQ+v7MK/Pktl/HgfsUXg==}
@@ -5353,6 +5392,8 @@ snapshots:
       '@babel/helper-string-parser': 7.29.7
       '@babel/helper-validator-identifier': 7.29.7
 
+  '@bjorn3/browser_wasi_shim@0.4.2': {}
+
   '@changesets/apply-release-plan@7.1.1':
     dependencies:
       '@changesets/config': 3.1.4
@@ -7039,6 +7080,8 @@ snapshots:
   '@rolldown/pluginutils@1.0.0-beta.40': {}
 
   '@rolldown/pluginutils@1.0.1': {}
+
+  '@safewords/wasm-h26x@https://github.com/safewords/wasm-h26x/releases/download/v0.1.1/safewords-wasm-h26x-0.1.1.tgz': {}
 
   '@sapphire/async-queue@1.5.5': {}
 
