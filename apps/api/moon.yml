@@ -4,3 +4,14 @@ language: "typescript"
 project:
   title: "@embedly/api"
   description: "Hono API for fetching platform in Embedly."
+
+tasks:
+  build:
+    command: wrangler deploy --dry-run --minify --outdir .wrangler/build
+    inputs: ["**/*", "/apps/music/src/client.ts"]
+    outputs: [".wrangler/build"]
+  deploy:
+    command: pnpm run deploy
+    inputs: ["**/*", "/apps/music/src/client.ts"]
+    options:
+      cache: false

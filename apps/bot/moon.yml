@@ -43,6 +43,8 @@ tasks:
       cache: false
   build:
     command: tsdown
+    inputs: ["**/*", "/apps/music/src/client.ts"]
+    outputs: ["dist"]
   start:
     command: node dist/main.mjs
     options:

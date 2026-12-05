@@ -3,14 +3,28 @@ name: CI
 on:
   pull_request:
   push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
+
+env:
+  MOON_TOOLCHAIN_FORCE_GLOBALS: "true"
+  MOON_AFFECTED: "true"
+  MOON_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+  MOON_HEAD: ${{ github.sha }}
+  MOON_FORCE: ${{ github.event_name == 'workflow_dispatch' }}
 
 jobs:
   ci:
     name: CI
     runs-on: ubuntu-latest
+    timeout-minutes: 15
 
     steps:
       - name: Checkout
@@ -18,8 +32,21 @@ jobs:
         with:
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: pnpm run ci
+      - name: Validate affected projects
+        run: pnpm run ci --no-actions
       - uses: "moonrepo/run-report-action@v1"
         if: success() || failure()
         with:
           access-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Deploy Worker dependencies and docs
+        if: github.ref == 'refs/heads/main'
+        run: pnpm exec moon run animated:deploy music:deploy instagram-fetcher:deploy-us-west instagram-fetcher:deploy-us-east instagram-fetcher:deploy-eu-west docs:deploy --no-actions
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Deploy API
+        if: github.ref == 'refs/heads/main'
+        run: pnpm exec moon run api:deploy --no-actions
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

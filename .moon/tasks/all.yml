@@ -1,6 +1,16 @@
 taskOptions:
   envFile: true
 
+implicitInputs:
+  - "project://^"
+  - "/package.json"
+  - "/pnpm-lock.yaml"
+  - "/pnpm-workspace.yaml"
+  - "/.prototools"
+  - "/.moon/**/*"
+  - "/.github/actions/setup/action.yml"
+  - "/.github/workflows/ci.yml"
+
 tasks:
   fmt:
     command: "oxfmt --no-error-on-unmatched-pattern"

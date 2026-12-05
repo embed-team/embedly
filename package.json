@@ -5,7 +5,7 @@
   "scripts": {
     "postinstall": "moon sync hooks",
     "dev": "moon run :dev",
-    "ci": "moon ci :lint :fmt/check",
+    "ci": "moon ci :lint :fmt/check :build",
     "lint": "moon run :lint",
     "fmt": "moon run :fmt",
     "fmt:check": "moon run :fmt/check",
