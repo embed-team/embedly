@@ -39,15 +39,9 @@ jobs:
         if: success() || failure()
         with:
           access-token: ${{ secrets.GITHUB_TOKEN }}
-      - name: Deploy Worker dependencies and docs
+      - name: Deploy affected Workers
         if: github.ref == 'refs/heads/main'
-        run: pnpm exec moon run animated:deploy music:deploy instagram-fetcher:deploy-us-west instagram-fetcher:deploy-us-east instagram-fetcher:deploy-eu-west docs:deploy --no-actions
-        env:
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - name: Deploy API
-        if: github.ref == 'refs/heads/main'
-        run: pnpm exec moon run api:deploy --no-actions
+        run: pnpm run deploy --no-actions
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
