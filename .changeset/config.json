@@ -10,7 +10,7 @@
   "fixed": [["@embedly/*"]],
   "linked": [],
   "access": "restricted",
-  "baseBranch": "rewrite",
+  "baseBranch": "main",
   "updateInternalDependencies": "patch",
   "ignore": []
 }

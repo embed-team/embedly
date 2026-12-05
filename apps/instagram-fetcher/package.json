@@ -1,6 +1,6 @@
 {
   "name": "@embedly/instagram-fetcher",
-  "version": "0.15.3",
+  "version": "0.23.0",
   "private": true,
   "type": "module",
   "main": "./src/index.ts",
