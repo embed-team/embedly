@@ -4,3 +4,24 @@ language: "typescript"
 project:
   title: "@embedly/instagram-fetcher"
   description: "Regional Instagram fetch proxy for Embedly."
+
+tasks:
+  build:
+    script: |
+      set -e
+      wrangler deploy --env us-west --dry-run --minify --outdir .wrangler/build/us-west
+      wrangler deploy --env us-east --dry-run --minify --outdir .wrangler/build/us-east
+      wrangler deploy --env eu-west --dry-run --minify --outdir .wrangler/build/eu-west
+    outputs: [".wrangler/build"]
+  deploy-us-west:
+    command: pnpm run deploy:us-west
+    options:
+      cache: false
+  deploy-us-east:
+    command: pnpm run deploy:us-east
+    options:
+      cache: false
+  deploy-eu-west:
+    command: pnpm run deploy:eu-west
+    options:
+      cache: false

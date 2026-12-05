@@ -35,6 +35,9 @@ export default defineConfig({
       preset: "cloudflare-module",
       cloudflare: {
         deployConfig: true,
+        wrangler: {
+          name: "embedly-docs",
+        },
       },
     }),
   ],

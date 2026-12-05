@@ -4,3 +4,18 @@ language: "typescript"
 project:
   title: "@embedly/docs"
   description: "Docs website for Embedly"
+
+tasks:
+  build:
+    command: pnpm run build
+    inputs:
+      - "**/*"
+      - "/apps/bot/package.json"
+    outputs: [".output", ".source"]
+  deploy:
+    command: pnpm run deploy
+    inputs:
+      - "**/*"
+      - "/apps/bot/package.json"
+    options:
+      cache: false

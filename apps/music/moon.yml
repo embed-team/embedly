@@ -4,3 +4,12 @@ language: "typescript"
 project:
   title: "@embedly/music"
   description: "Cross-platform music metadata and verified links."
+
+tasks:
+  build:
+    command: wrangler deploy --dry-run --minify --outdir .wrangler/build
+    outputs: [".wrangler/build"]
+  deploy:
+    command: pnpm run deploy
+    options:
+      cache: false
