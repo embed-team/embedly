@@ -335,7 +335,7 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
         let data: ScrapeResponse;
         try {
           // SAFETY: raw came from this platform's fetch implementation.
-          data = await p.transform(raw as any);
+          data = await p.transform(raw as any, { animatedBaseURL: c.env.ANIMATED_URL });
         } catch (cause) {
           const problem = createProblem(EmbedlyErrors.PlatformTransformFailed, {
             request_id: requestId,

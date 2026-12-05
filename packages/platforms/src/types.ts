@@ -40,6 +40,7 @@ export interface NormalizedPost {
 
 interface TransformOptions {
   depth?: number;
+  animatedBaseURL?: string;
 }
 
 interface FetchEnv {

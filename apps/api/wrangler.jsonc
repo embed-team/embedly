@@ -6,6 +6,9 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": true,
+  "vars": {
+    "ANIMATED_URL": "https://anim.embeds.media",
+  },
   "dev": {
     "port": 8787,
   },

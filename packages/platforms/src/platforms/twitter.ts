@@ -127,15 +127,11 @@ function clamp(value: number, min: number, max: number) {
   return Math.min(Math.max(value, min), max);
 }
 
-function resolveMediaUrl(media: { type: string; url?: string }) {
-  // Disabled while FXTwitter's GIF endpoint is unavailable.
-  // if (media.type === "gif" && media.url?.startsWith("https://video.twimg.com/tweet_video/")) {
-  //   return media.url
-  //     .replace("https://video.twimg.com/", "https://gif.fxtwitter.com/")
-  //     .replace(/\.mp4$/, ".gif");
-  // }
-
-  return media.url ?? "";
+function resolveMediaUrl(media: { type: string; url?: string }, baseURL?: string) {
+  if (media.type !== "gif" || !media.url || !baseURL) return media.url ?? "";
+  const url = new URL("/convert.webp", baseURL);
+  url.searchParams.set("url", media.url);
+  return url.href;
 }
 
 type TwitterMeta = Pick<APITwitterStatus, "translation" | "article" | "poll"> & {
@@ -184,14 +180,14 @@ export const Twitter: Platform<"Twitter", APITwitterStatus, TwitterMeta> = {
     const media = raw.article
       ? [{ url: raw.article.cover_media.media_info.original_img_url, type: "photo" }]
       : (raw.media?.all?.map((m) => ({
-          url: resolveMediaUrl(m),
+          url: resolveMediaUrl(m, options?.animatedBaseURL),
           type: m.type,
           description: m.altText,
         })) ?? []);
     let replyTo: NormalizedPost | undefined;
     if (includeContext && raw.replying_to) {
       const parent = await this.fetch(raw.replying_to.status).catch(() => undefined);
-      if (parent) replyTo = await this.transform(parent, { depth: depth + 1 });
+      if (parent) replyTo = await this.transform(parent, { ...options, depth: depth + 1 });
     }
 
     return {
@@ -215,7 +211,7 @@ export const Twitter: Platform<"Twitter", APITwitterStatus, TwitterMeta> = {
       media,
       quote:
         includeContext && raw.quote?.type === "status"
-          ? await this.transform(raw.quote, { depth: depth + 1 })
+          ? await this.transform(raw.quote, { ...options, depth: depth + 1 })
           : undefined,
       reply_to: replyTo,
 
