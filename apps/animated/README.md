@@ -4,7 +4,7 @@ Converts direct HTTPS H.264/H.265 video URLs to looping animated WebP with Hono 
 
 `GET /convert.webp?url=<https-video-url>`
 
-Output keeps source frame timing and aspect ratio, with the longest side capped at 1000 pixels. WebP quality is 80. Results cache for seven days; `force=1` regenerates them and disables browser caching for that response.
+Output keeps every source frame, frame timing, and aspect ratio, with the longest side capped at 1000 pixels. WebP quality is 70. Compatible limited-range YUV frames encode directly; other color formats convert through RGBA. Results cache for seven days; `force=1` regenerates them and disables browser caching for that response.
 
 Sources are limited to 8 MB, 2.5 megapixels, 300 frames, and 30 seconds. Conversion can still exceed the Workers Free CPU budget for heavier inputs.
 

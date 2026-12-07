@@ -10,7 +10,9 @@ interface WebPExports extends WebAssembly.Exports {
   _initialize(): void;
   begin(width: number, height: number, outputWidth: number, outputHeight: number): number;
   rgba(): number;
-  add(timestamp: number): number;
+  plane(index: number): number;
+  stride(index: number): number;
+  add(timestamp: number, directYuv: number): number;
   finish(timestamp: number): number;
   output_data(): number;
   output_size(): number;
@@ -84,12 +86,40 @@ export function convert(input: Uint8Array) {
         }
         if (frames) lastDuration = nextTimestamp - timestamp;
         timestamp = nextTimestamp;
-        const rgba = decoder.convertToRgba();
-        new Uint8Array(encoder.memory.buffer).set(
-          new Uint8Array(decoded.memory.buffer, rgba, decoder.rgbaLen()),
-          encoder.rgba(),
-        );
-        if (encoder.add(timestamp)) throw new Error("WebP frame encoding failed");
+        // WebP's native YUV input is limited-range BT.601; convert other formats through RGBA.
+        const directYuv =
+          decoder.frameBitDepth() === 8 &&
+          decoder.frameLayout() === 1 &&
+          !decoder.frameFullRange() &&
+          [2, 5, 6].includes(decoder.frameMatrix());
+        if (directYuv) {
+          const source = new Uint8Array(decoded.memory.buffer);
+          const target = new Uint8Array(encoder.memory.buffer);
+          const frame = decoder.framePtr();
+          for (let plane = 0; plane < 3; plane++) {
+            const offset = frame + decoder.planeOffset(plane);
+            const sourceStride = decoder.planeStride(plane);
+            const targetOffset = encoder.plane(plane);
+            const targetStride = encoder.stride(plane);
+            const planeWidth = decoder.planeWidth(plane);
+            const planeHeight = decoder.planeHeight(plane);
+            for (let row = 0; row < planeHeight; row++) {
+              const start = offset + row * sourceStride;
+              target.set(
+                source.subarray(start, start + planeWidth),
+                targetOffset + row * targetStride,
+              );
+            }
+          }
+        } else {
+          const rgba = decoder.convertToRgba();
+          new Uint8Array(encoder.memory.buffer).set(
+            new Uint8Array(decoded.memory.buffer, rgba, decoder.rgbaLen()),
+            encoder.rgba(),
+          );
+        }
+        if (encoder.add(timestamp, Number(directYuv)))
+          throw new Error("WebP frame encoding failed");
         frames++;
       }
     }

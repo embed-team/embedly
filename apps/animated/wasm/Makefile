@@ -12,7 +12,7 @@ WASI_SDK_PATH ?= /opt/wasi-sdk
 		-DWEBP_BUILD_LIBWEBPMUX=ON
 	cmake --build .build/build --target libwebpmux --parallel
 	"$(WASI_SDK_PATH)/bin/clang" -O3 -flto -msimd128 -mexec-model=reactor \
-		-Wl,--export=begin,--export=rgba,--export=add,--export=finish \
+		-Wl,--export=begin,--export=rgba,--export=plane,--export=stride,--export=add,--export=finish \
 		-Wl,--export=output_data,--export=output_size,--export=close_encoder \
 		-Wl,-z,stack-size=1048576 -Wl,--max-memory=100663296 \
 		-I .build/libwebp/src encoder.c .build/build/libwebpmux.a \
