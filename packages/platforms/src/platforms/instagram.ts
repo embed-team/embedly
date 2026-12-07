@@ -55,6 +55,7 @@ export const Instagram: Platform<"Instagram", InstagramMedia, {}> = {
       {
         redirect: "manual",
         headers: {
+          "User-Agent": "curl/8.7.1",
           Accept: "text/html",
           "Accept-Language": "en-US,en;q=0.5",
         },
