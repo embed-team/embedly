@@ -10,6 +10,9 @@
     "deploy:eu-west": "wrangler deploy --env eu-west --minify",
     "cf-typegen": "wrangler types --env us-west --env-interface CloudflareBindings"
   },
+  "dependencies": {
+    "@embedly/platforms": "workspace:*"
+  },
   "devDependencies": {
     "@embedly/config": "workspace:*",
     "@types/node": "catalog:",

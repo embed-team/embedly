@@ -335,6 +335,10 @@ importers:
         version: 23.0.1(@svgr/core@8.1.0(typescript@6.0.3))
 
   apps/instagram-fetcher:
+    dependencies:
+      '@embedly/platforms':
+        specifier: workspace:*
+        version: link:../../packages/platforms
     devDependencies:
       '@embedly/config':
         specifier: workspace:*

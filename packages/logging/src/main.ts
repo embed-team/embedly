@@ -61,18 +61,6 @@ export const EmbedlyErrors = {
     detail: "Embedly could not fetch that post from the platform.",
     status: 502,
   },
-  InstagramAgeRestricted: {
-    type: "instagram.age_restricted",
-    title: "Age-restricted content.",
-    detail: "Instagram requires login to view this post. Embedly can only access public posts.",
-    status: 403,
-  },
-  InstagramStoryAuthRequired: {
-    type: "instagram.story_auth_required",
-    title: "Couldn't access this story.",
-    detail: "Embedly's Instagram session is missing or expired.",
-    status: 403,
-  },
   InstagramStoryUnavailable: {
     type: "instagram.story_unavailable",
     title: "Story unavailable.",

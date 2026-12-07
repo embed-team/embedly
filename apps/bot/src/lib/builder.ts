@@ -287,7 +287,7 @@ function addPostComponents(
   if (stats) embed.addTextDisplayComponents((display) => display.setContent(subtext(stats)));
   const footer = [
     getEmojiByName(post.platform),
-    post.platform === "Music" && !post.timestamp
+    (post.platform === "Music" || post.platform === "Instagram") && !post.timestamp
       ? undefined
       : time(post.timestamp, TimestampStyles.LongDateShortTime),
     hyperlink(post.platform === "Music" ? "View original" : `View on ${platformName}`, post.url),

@@ -11,7 +11,7 @@ import { Platforms } from "@embedly/platforms";
 import { httpInstrumentationMiddleware } from "@hono/otel";
 import { zValidator } from "@hono/zod-validator";
 import { instrument, type ResolveConfigFn } from "@microlabs/otel-cf-workers";
-import { SpanStatusCode, trace } from "@opentelemetry/api";
+import { trace } from "@opentelemetry/api";
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
 import { cors } from "hono/cors";
@@ -35,13 +35,9 @@ interface ApiLogContext extends LogContext {
   outcome: "success" | "error";
   status_code: number;
   error_type?: string;
-  instagram_direct_error?: string;
-  instagram_direct_status?: number;
   instagram_fetch_colo?: string;
   instagram_fetch_region?: string;
   instagram_fetch_status?: number;
-  instagram_public_status?: number;
-  instagram_public_error?: string;
   duration_ms?: number;
 }
 
@@ -51,31 +47,6 @@ async function fetchInstagram(
   env: CloudflareBindings,
   logContext: ApiLogContext,
 ) {
-  const url = new URL(input instanceof Request ? input.url : input);
-  const isPublic = /^\/(?:p|reel)\//.test(url.pathname);
-  if (!isPublic) {
-    const directResponse = await trace
-      .getTracer("instagram")
-      .startActiveSpan("instagram.direct", async (span) => {
-        try {
-          const response = await fetch(input, init);
-          logContext.instagram_direct_status = response.status;
-          if (response.status !== 429 && response.status < 500) return response;
-
-          span.setStatus({ code: SpanStatusCode.ERROR, message: `HTTP ${response.status}` });
-          await response.body?.cancel();
-        } catch (cause) {
-          const error = getErrorContext(cause).error_message;
-          logContext.instagram_direct_error = error;
-          span.recordException(error);
-          span.setStatus({ code: SpanStatusCode.ERROR, message: error });
-        } finally {
-          span.end();
-        }
-      });
-    if (directResponse) return directResponse;
-  }
-
   const fetchers = [
     ["us-west", env.INSTAGRAM_FETCH_US_WEST],
     ["us-east", env.INSTAGRAM_FETCH_US_EAST],
@@ -259,43 +230,13 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
 
         let raw: unknown;
         try {
-          if (platform === "Instagram" && !isStory) {
-            const [type, shortcode] = id.includes("/") ? id.split("/") : ["p", id];
-            try {
-              const response = await fetchInstagram(
-                `https://www.instagram.com/${type === "reels" ? "reel" : type}/${shortcode}/`,
-                {
-                  redirect: "manual",
-                  headers: {
-                    "User-Agent": c.env.EMBED_USER_AGENT,
-                    Accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-                    "Accept-Language": "en-US,en;q=0.5",
-                  },
-                },
-                c.env,
-                logContext,
-              );
-              logContext.instagram_public_status = response.status;
-              if (
-                response.ok &&
-                response.headers.get("Content-Type")?.includes("application/json")
-              ) {
-                raw = await response.json();
-              } else {
-                await response.body?.cancel();
-              }
-            } catch (cause) {
-              logContext.instagram_public_error = getErrorContext(cause).error_message;
-            }
-          }
-          raw ??= await p.fetch(id, {
+          raw = await p.fetch(id, {
             MUSIC_FETCH: (input, init) => {
               const request = new Request(input, init);
               if (force) request.headers.set("Cache-Control", "no-cache");
               return c.env.MUSIC.fetch(request);
             },
             EMBED_USER_AGENT: c.env.EMBED_USER_AGENT,
-            INSTAGRAM_COOKIE: c.env.INSTAGRAM_COOKIE,
             INSTAGRAM_FETCH:
               platform === "Instagram"
                 ? (input, init) => fetchInstagram(input, init, c.env, logContext)
@@ -308,12 +249,8 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
           const errorContext = getErrorContext(cause);
           let event: EmbedlyErrorEvent = EmbedlyErrors.PlatformFetchFailed;
           if (platform === "Instagram") {
-            if (errorContext.upstream_reason === "instagram.story_auth_required") {
-              event = EmbedlyErrors.InstagramStoryAuthRequired;
-            } else if (errorContext.upstream_reason === "instagram.story_unavailable") {
+            if (errorContext.upstream_reason === "instagram.story_unavailable") {
               event = EmbedlyErrors.InstagramStoryUnavailable;
-            } else if (errorContext.upstream_reason === "instagram.age_restricted") {
-              event = EmbedlyErrors.InstagramAgeRestricted;
             } else if (errorContext.upstream_reason === "instagram.post_unavailable") {
               event = EmbedlyErrors.InstagramPostUnavailable;
             } else if (errorContext.upstream_reason === "instagram.media_unavailable") {

@@ -1,32 +1,21 @@
-export interface InstagramImageCandidate {
-  url: string;
-}
-
 export interface InstagramMedia {
-  __typename?: string;
-  code: string;
-  pk?: string;
-  expiring_at?: number;
-  audience?: string | null;
-  custom_list_info?: object | null;
-  taken_at: number;
-  caption?: { text?: string } | null;
-  user: {
+  id: string;
+  shortcode: string;
+  product_type?: string;
+  taken_at_timestamp?: number;
+  owner: {
     username: string;
     full_name?: string;
     profile_pic_url: string;
     is_private?: boolean;
   };
-  like_count?: number;
-  comment_count?: number;
-  product_type?: string;
-  play_count?: number;
-  video_play_count?: number;
-  view_count?: number;
-  accessibility_caption?: string;
-  image_versions2?: {
-    candidates?: InstagramImageCandidate[];
-  };
-  video_versions?: Array<{ url: string }>;
-  carousel_media?: InstagramMedia[];
+  edge_media_to_caption?: { edges: Array<{ node: { text: string } }> };
+  edge_liked_by?: { count: number };
+  edge_media_to_comment?: { count: number };
+  video_view_count?: number;
+  is_video: boolean;
+  video_url?: string;
+  display_url: string;
+  accessibility_caption?: string | null;
+  edge_sidecar_to_children?: { edges: Array<{ node: InstagramMedia }> };
 }

@@ -1,4 +1,5 @@
 export * from "./types";
+export type { InstagramMedia } from "./platforms/instagram.d";
 export * as Platforms from "./platforms";
 import * as Platforms from "./platforms";
 

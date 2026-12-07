@@ -20,7 +20,6 @@
       "FACEBOOK_MARKETPLACE_COOKIE",
       "TRUTH_SOCIAL_ACCESS_TOKEN",
       "REDDIT_COOKIE",
-      "INSTAGRAM_COOKIE",
     ],
   },
   "routes": [
