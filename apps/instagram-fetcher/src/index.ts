@@ -1,5 +1,46 @@
 import type { InstagramMedia } from "@embedly/platforms";
 
+interface InstagramWebMedia {
+  pk: string;
+  code: string;
+  product_type?: string;
+  taken_at: number;
+  user: InstagramMedia["owner"];
+  caption?: { text: string } | null;
+  like_count?: number;
+  comment_count?: number;
+  play_count?: number;
+  media_type: number;
+  video_versions?: Array<{ url: string }>;
+  image_versions2?: { candidates: Array<{ url: string }> };
+  display_uri?: string;
+  accessibility_caption?: string | null;
+  carousel_media?: InstagramWebMedia[];
+}
+
+function fromWebMedia(raw: InstagramWebMedia, owner = raw.user): InstagramMedia {
+  return {
+    id: raw.pk,
+    shortcode: raw.code,
+    product_type: raw.product_type,
+    taken_at_timestamp: raw.taken_at,
+    owner,
+    edge_media_to_caption: raw.caption
+      ? { edges: [{ node: { text: raw.caption.text } }] }
+      : undefined,
+    edge_liked_by: raw.like_count == null ? undefined : { count: raw.like_count },
+    edge_media_to_comment: raw.comment_count == null ? undefined : { count: raw.comment_count },
+    video_view_count: raw.play_count,
+    is_video: raw.media_type === 2,
+    video_url: raw.video_versions?.[0]?.url,
+    display_url: raw.image_versions2?.candidates[0]?.url ?? raw.display_uri ?? "",
+    accessibility_caption: raw.accessibility_caption,
+    edge_sidecar_to_children: raw.carousel_media
+      ? { edges: raw.carousel_media.map((item) => ({ node: fromWebMedia(item, owner) })) }
+      : undefined,
+  };
+}
+
 export default {
   async fetch(request) {
     const url = new URL(request.url);
@@ -42,6 +83,57 @@ export default {
       })
       .transform(response);
     await rewritten.body?.pipeTo(new WritableStream());
+
+    if (
+      media &&
+      (media.edge_sidecar_to_children?.edges.map(({ node }) => node) ?? [media]).some(
+        (item) => item.is_video && !item.video_url,
+      )
+    ) {
+      const shortcode = url.pathname.split("/")[2];
+      headers.set("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
+      const fallback = await fetch(`https://www.instagram.com/p/${shortcode}/`, {
+        headers,
+        redirect: "manual",
+      });
+      if (!fallback.ok) {
+        const proxied = new Response(fallback.body, fallback);
+        if (request.cf?.colo) proxied.headers.set("X-Embedly-Colo", request.cf.colo);
+        return proxied;
+      }
+
+      const page = new HTMLRewriter()
+        .on('script[type="application/json"][data-sjs]', {
+          element(element) {
+            chunks = [];
+            element.onEndTag(() => {
+              const script = chunks.join("");
+              if (!script.includes("xig_polaris_media")) return;
+              for (const item of JSON.parse(script).require?.[0]?.[3]?.[0]?.__bbox?.require ?? []) {
+                if (item[0] !== "RelayPrefetchedStreamCache") continue;
+                const candidate =
+                  item[3]?.[1]?.__bbox?.result?.data?.xig_polaris_media?.if_not_gated_logged_out;
+                if (
+                  candidate?.code === shortcode &&
+                  candidate.pk === media?.id &&
+                  candidate.user?.username === media?.owner?.username &&
+                  candidate.user?.is_private === false &&
+                  candidate.audience == null &&
+                  candidate.custom_list_info == null
+                ) {
+                  media = fromWebMedia(candidate);
+                  break;
+                }
+              }
+            });
+          },
+          text(chunk) {
+            chunks.push(chunk.text);
+          },
+        })
+        .transform(fallback);
+      await page.body?.pipeTo(new WritableStream());
+    }
 
     const proxied = media
       ? Response.json(media)
