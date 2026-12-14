@@ -57,12 +57,13 @@ export const TikTok: Platform<"TikTok", TikTokItem, {}> = {
     const url = new URL("https://www.tiktok.com/player/api/v1/items");
     url.searchParams.set("item_ids", tiktok_id);
     url.searchParams.set("language", "en-US");
-    url.searchParams.set("aid", "1459");
-    url.searchParams.set("data_source", "pack");
+    url.searchParams.set("aid", "1988");
+    url.searchParams.set("data_source", "web_core");
 
     const headers = new Headers({
       "User-Agent": env?.EMBED_USER_AGENT ?? "curl/8.7.1",
       Referer: `https://www.tiktok.com/player/v1/${tiktok_id}`,
+      "agw-js-conv": "str",
     });
 
     for (;;) {
