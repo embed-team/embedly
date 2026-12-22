@@ -1,5 +1,14 @@
 # @embedly/animated
 
+## 0.23.1
+
+### Patch Changes
+
+- [#107](https://github.com/embed-team/embedly/pull/107) [`06e936a`](https://github.com/embed-team/embedly/commit/06e936a8af3d0f83af9c063216a32109b8eb611a) Thanks [@rosethornbush](https://github.com/rosethornbush)! - Improve embed performance and music matching, fix message synchronization, and restore Instagram timestamps and parent text in compact replies.
+
+- Updated dependencies []:
+  - @embedly/logging@0.23.1
+
 ## 0.23.0
 
 ### Minor Changes
