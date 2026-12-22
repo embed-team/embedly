@@ -51,16 +51,16 @@ export async function resolveMusic(
       )),
   };
 
-  async function read(ref: MusicReference) {
+  async function read(ref: MusicReference, includeTrackISRC = true) {
     switch (ref.provider) {
       case "spotify":
-        return readSpotify(ref, await tokens.spotify());
+        return readSpotify(ref, await tokens.spotify(), includeTrackISRC);
       case "appleMusic":
         return readApple(ref, await tokens.appleMusic());
       case "tidal":
         return readTidal(ref, await tokens.tidal());
       case "amazonMusic":
-        return readAmazon(ref);
+        return readAmazon(ref, includeTrackISRC);
     }
   }
 
@@ -86,10 +86,24 @@ export async function resolveMusic(
       refs.slice(0, 5).map(async (ref) => {
         let candidate: MusicItem;
         try {
-          candidate = await read(ref);
+          let candidateRef = ref;
+          candidate = await read(candidateRef, false);
           if (track) {
             if (!matchMusic(searchItem, candidate) || !candidate.album) return null;
-            candidate = await read(candidate.album);
+            candidateRef = candidate.album;
+            candidate = await read(candidateRef, false);
+          }
+          if (item.type === "album" && matchMusic(item, candidate) !== "upc") {
+            if (
+              item.artists.map(normalizeTitle).sort().join(",") !==
+                candidate.artists.map(normalizeTitle).sort().join(",") ||
+              !item.tracks?.length ||
+              item.tracks.length !== candidate.tracks?.length
+            )
+              return null;
+            if (provider === "spotify" || provider === "amazonMusic") {
+              candidate = await read(candidateRef);
+            }
           }
         } catch (error) {
           if (error instanceof UpstreamError && error.status === 404) return null;
