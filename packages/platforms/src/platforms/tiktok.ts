@@ -39,6 +39,10 @@ export const TikTok: Platform<"TikTok", TikTokItem, {}> = {
   async match(url, env) {
     const match = url.match(MATCH_RE);
     if (!match) return null;
+    const canonical = url.match(FOLLOWUP_RE)?.groups;
+    if (canonical) {
+      return `${canonical.tiktok_user}/${canonical.tiktok_type}/${canonical.tiktok_id}`;
+    }
     const req = await fetch(url, {
       method: "GET",
       redirect: "follow",
@@ -48,6 +52,7 @@ export const TikTok: Platform<"TikTok", TikTokItem, {}> = {
     });
 
     const groups = req.url.match(FOLLOWUP_RE)?.groups;
+    await req.body?.cancel();
     if (!groups) return null;
     const { tiktok_user, tiktok_type, tiktok_id } = groups;
     return `${tiktok_user}/${tiktok_type}/${tiktok_id}`;
