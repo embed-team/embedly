@@ -20,7 +20,7 @@ interface AmazonMusicData {
   }[];
 }
 
-export async function readAmazon(ref: MusicReference): Promise<MusicItem> {
+export async function readAmazon(ref: MusicReference, includeTrackISRC = true): Promise<MusicItem> {
   const scripts = await readScripts(ref.url, 'script[type="application/ld+json"]', "Googlebot");
   // SAFETY: Amazon's crawler representation exposes schema.org MusicAlbum and MusicRecording objects.
   const data = scripts
@@ -35,7 +35,15 @@ export async function readAmazon(ref: MusicReference): Promise<MusicItem> {
       const ref = parseMusicURL(track.url);
       if (!ref || ref.provider !== "amazonMusic" || ref.type !== "track")
         throw new UpstreamError("Amazon Music returned an invalid track URL");
-      const item = await readAmazon(ref);
+      const item = includeTrackISRC
+        ? await readAmazon(ref)
+        : {
+            id: ref.id,
+            url: ref.url,
+            title: track.name,
+            durationMs: undefined,
+            isrc: undefined,
+          };
       return {
         id: item.id,
         url: item.url,

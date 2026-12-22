@@ -22,7 +22,11 @@ interface SpotifyTrack {
   album?: SpotifyAlbum;
 }
 
-export async function readSpotify(ref: MusicReference, token: string): Promise<MusicItem> {
+export async function readSpotify(
+  ref: MusicReference,
+  token: string,
+  includeTrackISRC = true,
+): Promise<MusicItem> {
   const response = await request(`https://api.spotify.com/v1/${ref.type}s/${ref.id}?market=US`, {
     headers: { Authorization: `Bearer ${token}` },
   });
@@ -74,15 +78,20 @@ export async function readSpotify(ref: MusicReference, token: string): Promise<M
     durationMs: tracks.reduce((sum, track) => sum + track.duration_ms, 0),
     tracks: await Promise.all(
       tracks.map(async (track) => {
-        const item = await readSpotify(
-          {
-            provider: "spotify",
-            type: "track",
-            id: track.id,
-            url: `https://open.spotify.com/track/${track.id}`,
-          },
-          token,
-        );
+        const item = includeTrackISRC
+          ? await readSpotify(
+              {
+                provider: "spotify",
+                type: "track",
+                id: track.id,
+                url: `https://open.spotify.com/track/${track.id}`,
+              },
+              token,
+            )
+          : {
+              url: `https://open.spotify.com/track/${track.id}`,
+              isrc: track.external_ids?.isrc,
+            };
         return {
           id: track.id,
           url: item.url,
