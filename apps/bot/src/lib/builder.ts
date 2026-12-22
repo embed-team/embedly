@@ -318,6 +318,22 @@ export function buildEmbed(post: PostData, flags?: Partial<EmbedFlags>) {
 
   if (flags?.SourceOnly || flags?.Compact) {
     addPostComponents(embed, post, flags);
+    if (flags.Compact) {
+      const displays = embed.components.filter(
+        (component) => component instanceof TextDisplayBuilder,
+      );
+      let overflow =
+        displays.reduce((length, display) => length + display.data.content!.length, 0) - 4000;
+      for (const display of displays.sort(
+        (a, b) => b.data.content!.length - a.data.content!.length,
+      )) {
+        if (overflow <= 0) break;
+        const content = display.data.content!;
+        const shortened = truncate(content, Math.max(0, content.length - overflow - 3));
+        display.setContent(shortened);
+        overflow -= content.length - shortened.length;
+      }
+    }
     return embed.toJSON();
   }
 
