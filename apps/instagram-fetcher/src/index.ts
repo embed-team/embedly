@@ -84,12 +84,12 @@ export default {
       .transform(response);
     await rewritten.body?.pipeTo(new WritableStream());
 
-    if (
+    const needsVideo =
       media &&
       (media.edge_sidecar_to_children?.edges.map(({ node }) => node) ?? [media]).some(
         (item) => item.is_video && !item.video_url,
-      )
-    ) {
+      );
+    if (media && (needsVideo || !((media.taken_at_timestamp ?? 0) > 0))) {
       const shortcode = url.pathname.split("/")[2];
       headers.set("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
       const fallback = await fetch(`https://www.instagram.com/p/${shortcode}/`, {
@@ -97,7 +97,8 @@ export default {
         redirect: "manual",
       });
       if (!fallback.ok) {
-        const proxied = new Response(fallback.body, fallback);
+        const proxied = needsVideo ? new Response(fallback.body, fallback) : Response.json(media);
+        if (!needsVideo) await fallback.body?.cancel();
         if (request.cf?.colo) proxied.headers.set("X-Embedly-Colo", request.cf.colo);
         return proxied;
       }
