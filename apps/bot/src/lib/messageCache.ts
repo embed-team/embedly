@@ -1,10 +1,10 @@
 import { EmbedlyErrors, formatLog, getErrorContext } from "@embedly/logging";
-import { createClientPool, WatchError } from "redis";
+import { createClient } from "redis";
+
+import { runMessageTask } from "./messageQueue";
 
 const MESSAGE_CACHE_TTL_SECONDS = Number(process.env.MESSAGE_CACHE_TTL_SECONDS ?? 60 * 60 * 24);
 const CACHE_URL = process.env.CACHE_URL ?? "redis://localhost:6379";
-
-type CacheClient = Parameters<Parameters<ReturnType<typeof createClientPool>["execute"]>[0]>[0];
 
 interface SourceMessageCache {
   botMessageIds: string[];
@@ -12,10 +12,10 @@ interface SourceMessageCache {
 }
 
 export class MessageCache {
-  private constructor(private readonly client: ReturnType<typeof createClientPool>) {}
+  private constructor(private readonly client: ReturnType<typeof createClient>) {}
 
   public static async connect() {
-    const client = createClientPool({ url: CACHE_URL });
+    const client = createClient({ url: CACHE_URL });
     client.on("error", (error) => {
       console.error(
         formatLog("error", EmbedlyErrors.MessageCacheFailed, {
@@ -33,15 +33,20 @@ export class MessageCache {
     authorId: string,
     requestIndex: number,
   ) {
-    const messageKey = this.getSourceMessageKey(sourceMessageId);
-    const authorKey = this.getBotMessageAuthorKey(botMessageId);
-    const sourceKey = this.getBotMessageSourceKey(botMessageId);
-    await this.updateSourceMessage(sourceMessageId, async (existing, client) => {
+    await runMessageTask(`cache:${sourceMessageId}`, async () => {
+      const messageKey = this.getSourceMessageKey(sourceMessageId);
+      const authorKey = this.getBotMessageAuthorKey(botMessageId);
+      const sourceKey = this.getBotMessageSourceKey(botMessageId);
+      const existing = await this.getSourceMessage(sourceMessageId);
       const botMessageIds = existing?.botMessageIds ?? [];
       const botMessageIndexes = existing?.botMessageIndexes ?? {};
-      if (!botMessageIds.includes(botMessageId)) botMessageIds.push(botMessageId);
+
+      if (!botMessageIds.includes(botMessageId)) {
+        botMessageIds.push(botMessageId);
+      }
       botMessageIndexes[botMessageId] = requestIndex;
-      await client
+
+      await this.client
         .multi()
         .set(messageKey, JSON.stringify({ botMessageIds, botMessageIndexes }), {
           EX: MESSAGE_CACHE_TTL_SECONDS,
@@ -68,20 +73,25 @@ export class MessageCache {
       return;
     }
 
-    await this.updateSourceMessage(sourceMessageId, async (sourceMessage, client) => {
+    await runMessageTask(`cache:${sourceMessageId}`, async () => {
+      const sourceMessage = await this.getSourceMessage(sourceMessageId);
       const botMessageIds = sourceMessage?.botMessageIds.filter((id) => id !== botMessageId) ?? [];
       const botMessageIndexes = sourceMessage?.botMessageIndexes ?? {};
       delete botMessageIndexes[botMessageId];
-      const transaction = client.multi().del(keys);
+      const transaction = this.client.multi().del(keys);
+
       if (botMessageIds.length === 0) {
         transaction.del(this.getSourceMessageKey(sourceMessageId));
       } else {
         transaction.set(
           this.getSourceMessageKey(sourceMessageId),
           JSON.stringify({ botMessageIds, botMessageIndexes }),
-          { KEEPTTL: true },
+          {
+            EX: MESSAGE_CACHE_TTL_SECONDS,
+          },
         );
       }
+
       await transaction.exec();
     });
   }
@@ -102,16 +112,15 @@ export class MessageCache {
   }
 
   public async clearBotMessageIndexes(sourceMessageId: string) {
-    await this.updateSourceMessage(sourceMessageId, async (sourceMessage, client) => {
+    await runMessageTask(`cache:${sourceMessageId}`, async () => {
+      const sourceMessage = await this.getSourceMessage(sourceMessageId);
       if (!sourceMessage) return;
-      await client
-        .multi()
-        .set(
-          this.getSourceMessageKey(sourceMessageId),
-          JSON.stringify({ botMessageIds: sourceMessage.botMessageIds }),
-          { KEEPTTL: true, XX: true },
-        )
-        .exec();
+
+      await this.client.set(
+        this.getSourceMessageKey(sourceMessageId),
+        JSON.stringify({ botMessageIds: sourceMessage.botMessageIds }),
+        { KEEPTTL: true, XX: true },
+      );
     });
   }
 
@@ -121,31 +130,6 @@ export class MessageCache {
 
   private async getSourceMessage(sourceMessageId: string): Promise<SourceMessageCache | null> {
     const raw = await this.client.get(this.getSourceMessageKey(sourceMessageId));
-    return this.parseSourceMessage(raw);
-  }
-
-  private async updateSourceMessage(
-    sourceMessageId: string,
-    update: (entry: SourceMessageCache | null, client: CacheClient) => Promise<void>,
-  ) {
-    await this.client.execute(async (client) => {
-      while (true) {
-        try {
-          await client.watch(this.getSourceMessageKey(sourceMessageId));
-          const raw = await client.get(this.getSourceMessageKey(sourceMessageId));
-          await update(this.parseSourceMessage(raw), client);
-          return;
-        } catch (error) {
-          // A concurrent mapping change invalidates WATCH; re-read before committing again.
-          if (!(error instanceof WatchError)) throw error;
-        } finally {
-          await client.unwatch();
-        }
-      }
-    });
-  }
-
-  private parseSourceMessage(raw: string | null): SourceMessageCache | null {
     if (!raw) return null;
     const parsed: unknown = JSON.parse(raw);
     /* oxlint-disable anti-slop/no-runtime-typeof -- External cache data needs runtime validation. */
