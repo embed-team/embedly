@@ -28,6 +28,7 @@ export async function resolveMusic(
   ref: MusicReference,
   env: CloudflareBindings,
   force: boolean,
+  executionCtx: ExecutionContext,
 ): Promise<MusicLinks> {
   let spotifyAccess: Promise<string> | undefined;
   let appleAccess: Promise<string> | undefined;
@@ -170,8 +171,19 @@ export async function resolveMusic(
     const identity = await musicIdentity(item);
     if (identity) keys.add(`v1:${identity}`);
   }
-  await Promise.all(
-    [...keys].map((key) => env.CACHE.put(key, JSON.stringify(data), { expirationTtl: ttl })),
+  executionCtx.waitUntil(
+    Promise.all(
+      [...keys].map((key) => env.CACHE.put(key, JSON.stringify(data), { expirationTtl: ttl })),
+    ).catch((error) => {
+      console.warn(
+        formatLog("warn", EmbedlyErrors.CacheWriteFailed, {
+          source: "music",
+          platform: ref.provider,
+          post_id: ref.id,
+          ...getErrorContext(error),
+        }),
+      );
+    }),
   );
   return data;
 }
