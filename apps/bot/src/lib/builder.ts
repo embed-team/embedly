@@ -129,7 +129,12 @@ function addPostComponents(
     );
     textComponents.push(
       new TextDisplayBuilder().setContent(
-        subtext(`${getEmojiByName("reply")} ${hyperlink(name, parent.url)}`),
+        [
+          subtext(`${getEmojiByName("reply")} ${hyperlink(name, parent.url)}`),
+          parent.text ? blockQuote(truncate(escapeMarkdown(parent.text), 1500)) : undefined,
+        ]
+          .filter(Boolean)
+          .join("\n"),
       ),
     );
   }
