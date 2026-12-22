@@ -266,99 +266,126 @@ export async function handleUrls(
     return sentEmbed;
   }
 
-  for (const [i, { platform, id, flags, force, requestIndex }] of matches.entries()) {
-    const startedAt = Date.now();
-    const requestId = msg
-      ? `message:${msg.id}:${requestIndex}`
-      : `${embedSource}:${interaction!.id}:${requestIndex}`;
-    const targetBotMessageId = options.updateTargets?.get(requestIndex);
-    const logContext: EmbedLogContext = {
-      request_id: requestId,
-      source: embedSource,
-      platform,
-      post_id: id,
-      force: force ?? false,
-      operation: targetBotMessageId ? "update" : "create",
-      outcome: "success",
-      status_code: 200,
-      ...matchContext,
-    };
+  const deliveries = matches.map(() => Promise.withResolvers<void>());
+  const results = await Promise.allSettled(
+    matches.map(async ({ platform, id, flags, force, requestIndex }, i) => {
+      const startedAt = Date.now();
+      const requestId = msg
+        ? `message:${msg.id}:${requestIndex}`
+        : `${embedSource}:${interaction!.id}:${requestIndex}`;
+      const targetBotMessageId = options.updateTargets?.get(requestIndex);
+      const logContext: EmbedLogContext = {
+        request_id: requestId,
+        source: embedSource,
+        platform,
+        post_id: id,
+        force: force ?? false,
+        operation: targetBotMessageId ? "update" : "create",
+        outcome: "success",
+        status_code: 200,
+        ...matchContext,
+      };
 
-    const spanAttributes = {
-      "embedly.request_id": requestId,
-      "embedly.source": embedSource,
-      "embedly.platform": platform,
-      "embedly.post_id": id,
-    };
-    const metricContext = { source: embedSource, platform };
-    const respondToError = (problem: EmbedlyProblem) => {
-      const response = { content: formatDiscordError(problem) };
-      return i === 0 ? interaction!.editReply(response) : interaction!.followUp(response);
-    };
-    botInvocations.add(1, metricContext);
+      const spanAttributes = {
+        "embedly.request_id": requestId,
+        "embedly.source": embedSource,
+        "embedly.platform": platform,
+        "embedly.post_id": id,
+      };
+      const metricContext = { source: embedSource, platform };
+      const respondToError = async (problem: EmbedlyProblem) => {
+        await deliveries[i - 1]?.promise;
+        const response = { content: formatDiscordError(problem) };
+        return i === 0 ? interaction!.editReply(response) : interaction!.followUp(response);
+      };
+      botInvocations.add(1, metricContext);
 
-    await span(
-      "embed.request",
-      {
-        ...spanAttributes,
-        "discord.guild_id": String(logContext.guild_id),
-        "discord.channel_id": String(logContext.channel_id),
-        "discord.user_id": String(logContext.user_id),
-      },
-      async (requestSpan) => {
-        try {
-          let post: ScrapeResponse;
+      await span(
+        "embed.request",
+        {
+          ...spanAttributes,
+          "discord.guild_id": String(logContext.guild_id),
+          "discord.channel_id": String(logContext.channel_id),
+          "discord.user_id": String(logContext.user_id),
+        },
+        async (requestSpan) => {
           try {
-            const req = await span(
-              "api.scrape",
-              {
-                ...spanAttributes,
-              },
-              async (apiSpan) => {
-                const response = await container.api.platforms.scrape.$post(
-                  {
-                    json: {
-                      platform,
-                      id,
-                      force: force ?? false,
-                      includeContext: !(flags?.SourceOnly || flags?.MediaOnly),
+            let post: ScrapeResponse;
+            try {
+              const req = await span(
+                "api.scrape",
+                {
+                  ...spanAttributes,
+                },
+                async (apiSpan) => {
+                  const response = await container.api.platforms.scrape.$post(
+                    {
+                      json: {
+                        platform,
+                        id,
+                        force: force ?? false,
+                        includeContext: !(flags?.SourceOnly || flags?.MediaOnly),
+                      },
                     },
-                  },
-                  {
-                    headers: injectTraceHeaders({
-                      Authorization: `Bearer ${process.env.EMBEDLY_AUTH_SECRET}`,
-                      "X-Embedly-Request-Id": requestId,
-                      "X-Embedly-Source": embedSource,
-                    }),
-                  },
-                );
-                apiSpan.setAttribute("http.response.status_code", response.status);
-                if (!response.ok) {
-                  markError(apiSpan, `API returned ${response.status}`, {
-                    "http.response.status_code": response.status,
-                  });
-                }
-                return response;
-              },
-            );
-            const body = req.headers.get("Content-Type")?.includes("application/json")
-              ? await req.json()
-              : null;
+                    {
+                      headers: injectTraceHeaders({
+                        Authorization: `Bearer ${process.env.EMBEDLY_AUTH_SECRET}`,
+                        "X-Embedly-Request-Id": requestId,
+                        "X-Embedly-Source": embedSource,
+                      }),
+                    },
+                  );
+                  apiSpan.setAttribute("http.response.status_code", response.status);
+                  if (!response.ok) {
+                    markError(apiSpan, `API returned ${response.status}`, {
+                      "http.response.status_code": response.status,
+                    });
+                  }
+                  return response;
+                },
+              );
+              const body = req.headers.get("Content-Type")?.includes("application/json")
+                ? await req.json()
+                : null;
 
-            if (!req.ok) {
-              const problem = isEmbedlyProblem(body)
-                ? body
-                : createProblem(EmbedlyErrors.ApiUnexpectedResponse, {
-                    request_id: requestId,
-                    context: { ...logContext, response_status: req.status },
-                  });
-              markError(requestSpan, problem.type, {
-                "http.response.status_code": req.status,
-                "embedly.error_type": problem.type,
+              if (!req.ok) {
+                const problem = isEmbedlyProblem(body)
+                  ? body
+                  : createProblem(EmbedlyErrors.ApiUnexpectedResponse, {
+                      request_id: requestId,
+                      context: { ...logContext, response_status: req.status },
+                    });
+                markError(requestSpan, problem.type, {
+                  "http.response.status_code": req.status,
+                  "embedly.error_type": problem.type,
+                });
+                Object.assign(logContext, {
+                  outcome: "error",
+                  status_code: req.status,
+                  error_type: problem.type,
+                });
+                botErrors.add(1, { ...metricContext, error_type: problem.type });
+                if (msg) {
+                  await reactToFailure();
+                  return;
+                }
+                await respondToError(problem);
+                return;
+              }
+
+              if (!body) throw new Error("API returned a non-JSON response");
+
+              // SAFETY: a successful response uses the API route's typed success body.
+              post = body as ScrapeResponse;
+            } catch (error) {
+              recordError(requestSpan, error);
+              const problem = createProblem(EmbedlyErrors.ApiUnexpectedResponse, {
+                request_id: requestId,
+                context: { ...logContext, ...getErrorContext(error) },
               });
-              Object.assign(logContext, {
+              Object.assign(logContext, getErrorContext(error), {
                 outcome: "error",
-                status_code: req.status,
+                status_code: problem.status,
                 error_type: problem.type,
               });
               botErrors.add(1, { ...metricContext, error_type: problem.type });
@@ -370,162 +397,144 @@ export async function handleUrls(
               return;
             }
 
-            if (!body) throw new Error("API returned a non-JSON response");
-
-            // SAFETY: a successful response uses the API route's typed success body.
-            post = body as ScrapeResponse;
-          } catch (error) {
-            recordError(requestSpan, error);
-            const problem = createProblem(EmbedlyErrors.ApiUnexpectedResponse, {
-              request_id: requestId,
-              context: { ...logContext, ...getErrorContext(error) },
-            });
-            Object.assign(logContext, getErrorContext(error), {
-              outcome: "error",
-              status_code: problem.status,
-              error_type: problem.type,
-            });
-            botErrors.add(1, { ...metricContext, error_type: problem.type });
-            if (msg) {
-              await reactToFailure();
-              return;
-            }
-            await respondToError(problem);
-            return;
-          }
-
-          const component = await span(
-            "embed.build",
-            {
-              ...spanAttributes,
-            },
-            async () => buildEmbed(post, flags),
-          );
-          if (!component) {
-            const problem = createProblem(EmbedlyErrors.NoMediaFound, {
-              request_id: requestId,
-              context: logContext,
-            });
-            Object.assign(logContext, {
-              outcome: "skipped",
-              status_code: problem.status,
-              error_type: problem.type,
-            });
-            if (msg) {
-              await reactToFailure();
-              return;
-            }
-            await respondToError(problem);
-            return;
-          }
-
-          const response = {
-            components: [component],
-            flags: [MessageFlags.IsComponentsV2],
-            allowedMentions: {
-              parse: [],
-              repliedUser: false,
-            },
-          } as const;
-
-          let botMessage: Message;
-          try {
-            botMessage = await span(
-              targetBotMessageId ? "discord.edit" : "discord.send",
+            await deliveries[i - 1]?.promise;
+            const component = await span(
+              "embed.build",
               {
                 ...spanAttributes,
-                "discord.guild_id": String(logContext.guild_id),
-                "discord.channel_id": String(logContext.channel_id),
               },
-              async (sendSpan) => {
-                let message: Message;
-                if (msg && targetBotMessageId) {
-                  message = await msg.channel.messages.fetch(targetBotMessageId);
-                  await message.edit(response);
-                } else if (msg) {
-                  message =
-                    i > 0 && msg.channel.isSendable()
-                      ? await msg.channel.send(response)
-                      : await msg.reply(response);
-                } else {
-                  message =
-                    i === 0
-                      ? await interaction!.editReply(response)
-                      : await interaction!.followUp(response);
-                }
-                sendSpan.setAttribute("discord.bot_message_id", message.id);
-                return message;
-              },
+              async () => buildEmbed(post, flags),
             );
-          } catch (error) {
-            recordError(requestSpan, error);
-            const problem = createProblem(EmbedlyErrors.DiscordSendFailed, {
-              request_id: requestId,
-              context: { ...logContext, ...getErrorContext(error) },
-            });
-            Object.assign(logContext, getErrorContext(error), {
-              outcome: "error",
-              status_code: problem.status,
-              error_type: problem.type,
-            });
-            botErrors.add(1, { ...metricContext, error_type: problem.type });
-            if (msg) {
-              await reactToFailure();
+            if (!component) {
+              const problem = createProblem(EmbedlyErrors.NoMediaFound, {
+                request_id: requestId,
+                context: logContext,
+              });
+              Object.assign(logContext, {
+                outcome: "skipped",
+                status_code: problem.status,
+                error_type: problem.type,
+              });
+              if (msg) {
+                await reactToFailure();
+                return;
+              }
+              await respondToError(problem);
               return;
             }
-            await respondToError(problem);
-            return;
-          }
 
-          logContext.bot_message_id = botMessage.id;
-          if (!targetBotMessageId) botEmbedsCreated.add(1, metricContext);
-          sentEmbed = true;
+            const response = {
+              components: [component],
+              flags: [MessageFlags.IsComponentsV2],
+              allowedMentions: {
+                parse: [],
+                repliedUser: false,
+              },
+            } as const;
 
-          if (msg && !targetBotMessageId) {
+            let botMessage: Message;
             try {
-              await span(
-                "message_cache.save",
+              botMessage = await span(
+                targetBotMessageId ? "discord.edit" : "discord.send",
                 {
                   ...spanAttributes,
-                  "discord.source_message_id": msg.id,
-                  "discord.bot_message_id": botMessage.id,
+                  "discord.guild_id": String(logContext.guild_id),
+                  "discord.channel_id": String(logContext.channel_id),
                 },
-                async () => {
-                  await container.messageCache.save(
-                    msg.id,
-                    botMessage.id,
-                    msg.author.id,
-                    requestIndex,
-                  );
+                async (sendSpan) => {
+                  let message: Message;
+                  if (msg && targetBotMessageId) {
+                    message = await msg.channel.messages.fetch(targetBotMessageId);
+                    await message.edit(response);
+                  } else if (msg) {
+                    message =
+                      i > 0 && msg.channel.isSendable()
+                        ? await msg.channel.send(response)
+                        : await msg.reply(response);
+                  } else {
+                    message =
+                      i === 0
+                        ? await interaction!.editReply(response)
+                        : await interaction!.followUp(response);
+                  }
+                  sendSpan.setAttribute("discord.bot_message_id", message.id);
+                  return message;
                 },
               );
             } catch (error) {
-              botErrors.add(1, {
-                ...metricContext,
-                error_type: EmbedlyErrors.MessageCacheFailed.type,
+              recordError(requestSpan, error);
+              const problem = createProblem(EmbedlyErrors.DiscordSendFailed, {
+                request_id: requestId,
+                context: { ...logContext, ...getErrorContext(error) },
               });
-              log("warn", EmbedlyErrors.MessageCacheFailed, {
-                ...logContext,
-                error_type: EmbedlyErrors.MessageCacheFailed.type,
-                ...getErrorContext(error),
+              Object.assign(logContext, getErrorContext(error), {
+                outcome: "error",
+                status_code: problem.status,
+                error_type: problem.type,
               });
+              botErrors.add(1, { ...metricContext, error_type: problem.type });
+              if (msg) {
+                await reactToFailure();
+                return;
+              }
+              await respondToError(problem);
+              return;
             }
+
+            logContext.bot_message_id = botMessage.id;
+            if (!targetBotMessageId) botEmbedsCreated.add(1, metricContext);
+            sentEmbed = true;
+
+            if (msg && !targetBotMessageId) {
+              try {
+                await span(
+                  "message_cache.save",
+                  {
+                    ...spanAttributes,
+                    "discord.source_message_id": msg.id,
+                    "discord.bot_message_id": botMessage.id,
+                  },
+                  async () => {
+                    await container.messageCache.save(
+                      msg.id,
+                      botMessage.id,
+                      msg.author.id,
+                      requestIndex,
+                    );
+                  },
+                );
+              } catch (error) {
+                botErrors.add(1, {
+                  ...metricContext,
+                  error_type: EmbedlyErrors.MessageCacheFailed.type,
+                });
+                log("warn", EmbedlyErrors.MessageCacheFailed, {
+                  ...logContext,
+                  error_type: EmbedlyErrors.MessageCacheFailed.type,
+                  ...getErrorContext(error),
+                });
+              }
+            }
+          } finally {
+            await deliveries[i - 1]?.promise;
+            deliveries[i]!.resolve();
+            Object.assign(logContext, getActiveTraceContext(), {
+              duration_ms: Date.now() - startedAt,
+            });
+            botRequestDuration.record(Number(logContext.duration_ms), metricContext);
+            const level =
+              logContext.outcome === "success"
+                ? "info"
+                : logContext.outcome === "skipped"
+                  ? "warn"
+                  : "error";
+            log(level, EmbedlyLogs.EmbedRequest, logContext);
           }
-        } finally {
-          Object.assign(logContext, getActiveTraceContext(), {
-            duration_ms: Date.now() - startedAt,
-          });
-          botRequestDuration.record(Number(logContext.duration_ms), metricContext);
-          const level =
-            logContext.outcome === "success"
-              ? "info"
-              : logContext.outcome === "skipped"
-                ? "warn"
-                : "error";
-          log(level, EmbedlyLogs.EmbedRequest, logContext);
-        }
-      },
-    );
-  }
+        },
+      );
+    }),
+  );
+  const failure = results.find((result) => result.status === "rejected");
+  if (failure?.status === "rejected") throw failure.reason;
   return sentEmbed;
 }
