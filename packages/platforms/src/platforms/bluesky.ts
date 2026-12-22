@@ -202,7 +202,7 @@ export const Bluesky: Platform<"Bluesky", BlueskyData, BlueskyMeta> = {
   },
   async transform(raw, options) {
     const depth = options?.depth ?? 0;
-    const includeContext = depth < 1;
+    const includeContext = options?.includeContext !== false && depth < 1;
     const post: BlueskyPost = "post" in raw ? raw.post : raw;
     const record = AppBskyFeedPost.validateRecord("value" in post ? post.value : post.record);
     if (!record.success) {

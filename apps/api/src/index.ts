@@ -170,11 +170,16 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
     "/platforms/scrape",
     zValidator(
       "json",
-      z.object({ platform: z.string(), id: z.string(), force: z.boolean().optional() }),
+      z.object({
+        platform: z.string(),
+        id: z.string(),
+        force: z.boolean().optional(),
+        includeContext: z.boolean().default(true),
+      }),
     ),
     async (c) => {
       const startedAt = Date.now();
-      const { id, platform, force } = c.req.valid("json");
+      const { id, platform, force, includeContext } = c.req.valid("json");
       const isStory = platform === "Instagram" && id.startsWith("stories/");
       const requestId = getRequestId(c.req.raw);
       const spanContext = trace.getActiveSpan()?.spanContext();
@@ -193,7 +198,7 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
 
       try {
         const cache = c.env.CACHE;
-        const cacheKey = `${platform}:${id}`;
+        const cacheKey = `${platform}:${id}${includeContext ? "" : ":source"}`;
         if (!force && !isStory && platform !== "Music") {
           try {
             const cachedItem = await cache.get<ScrapeResponse>(cacheKey, "json");
@@ -272,7 +277,10 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
         let data: ScrapeResponse;
         try {
           // SAFETY: raw came from this platform's fetch implementation.
-          data = await p.transform(raw as any, { animatedBaseURL: c.env.ANIMATED_URL });
+          data = await p.transform(raw as any, {
+            animatedBaseURL: c.env.ANIMATED_URL,
+            includeContext,
+          });
         } catch (cause) {
           const problem = createProblem(EmbedlyErrors.PlatformTransformFailed, {
             request_id: requestId,
