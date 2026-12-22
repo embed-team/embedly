@@ -198,7 +198,7 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
 
       try {
         const cache = c.env.CACHE;
-        const cacheKey = `${platform}:${id}${includeContext ? "" : ":source"}`;
+        const cacheKey = `${platform === "Instagram" ? "Instagram:v2" : platform}:${id}${includeContext ? "" : ":source"}`;
         if (!force && !isStory && platform !== "Music") {
           try {
             const cachedItem = await cache.get<ScrapeResponse>(cacheKey, "json");
