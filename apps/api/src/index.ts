@@ -31,7 +31,7 @@ interface ApiLogContext extends LogContext {
   platform: string;
   post_id: string;
   force: boolean;
-  cache_status: "skipped" | "miss" | "hit" | "read_error" | "stored" | "write_error";
+  cache_status: "skipped" | "miss" | "hit" | "read_error" | "write_pending";
   outcome: "success" | "error";
   status_code: number;
   error_type?: string;
@@ -295,20 +295,18 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
         }
 
         if (!isStory && platform !== "Music") {
-          try {
-            await cache.put(cacheKey, JSON.stringify(data), {
-              expirationTtl: 60 * 60 * 24,
-            });
-            logContext.cache_status = "stored";
-          } catch (cause) {
-            logContext.cache_status = "write_error";
-            c.executionCtx.waitUntil(
-              log(c.env.OTEL_ENDPOINT, "warn", EmbedlyErrors.CacheWriteFailed, {
-                ...logContext,
-                ...getErrorContext(cause),
-              }),
-            );
-          }
+          logContext.cache_status = "write_pending";
+          c.executionCtx.waitUntil(
+            cache
+              .put(cacheKey, JSON.stringify(data), { expirationTtl: 60 * 60 * 24 })
+              .catch((cause) =>
+                log(c.env.OTEL_ENDPOINT, "warn", EmbedlyErrors.CacheWriteFailed, {
+                  ...logContext,
+                  cache_status: "write_error",
+                  ...getErrorContext(cause),
+                }),
+              ),
+          );
         }
 
         return c.json(data, 200);

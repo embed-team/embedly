@@ -56,7 +56,16 @@ const app = new Hono()
     const response = new Response(output, {
       headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=604800" },
     });
-    await caches.default.put(key, response.clone());
+    c.executionCtx.waitUntil(
+      caches.default.put(key, response.clone()).catch((error) => {
+        console.warn(
+          formatLog("warn", EmbedlyErrors.CacheWriteFailed, {
+            source: "animated",
+            ...getErrorContext(error),
+          }),
+        );
+      }),
+    );
     if (force) response.headers.set("Cache-Control", "no-store");
     return response;
   })

@@ -89,7 +89,9 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
     const cached = force
       ? null
       : await c.env.CACHE.get<MusicLinks>(`v1:${ref.provider}:${ref.type}:${ref.id}`, "json");
-    const data = cached ? { ...cached, source: ref } : await resolveMusic(ref, c.env, force);
+    const data = cached
+      ? { ...cached, source: ref }
+      : await resolveMusic(ref, c.env, force, c.executionCtx);
     console.info(
       formatLog("info", EmbedlyLogs.ApiScrape, {
         source: "music",
@@ -114,7 +116,8 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
                 `v1:${track.provider}:${track.type}:${track.id}`,
                 "json",
               );
-          isrc = (cachedTrack ?? (await resolveMusic(track, c.env, force))).item.isrc;
+          isrc = (cachedTrack ?? (await resolveMusic(track, c.env, force, c.executionCtx))).item
+            .isrc;
         }
       }
       if (isrc && (await deezerPreview(isrc)))
