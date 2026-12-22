@@ -90,50 +90,58 @@ export default {
         (item) => item.is_video && !item.video_url,
       );
     if (media && (needsVideo || !((media.taken_at_timestamp ?? 0) > 0))) {
-      const shortcode = url.pathname.split("/")[2];
-      headers.set("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
-      const fallback = await fetch(`https://www.instagram.com/p/${shortcode}/`, {
-        headers,
-        redirect: "manual",
-      });
-      if (!fallback.ok) {
-        const proxied = needsVideo ? new Response(fallback.body, fallback) : Response.json(media);
-        if (!needsVideo) await fallback.body?.cancel();
-        if (request.cf?.colo) proxied.headers.set("X-Embedly-Colo", request.cf.colo);
-        return proxied;
-      }
+      const originalMedia = media;
+      try {
+        const shortcode = url.pathname.split("/")[2];
+        headers.set("User-Agent", "Googlebot/2.1 (+http://www.google.com/bot.html)");
+        const fallback = await fetch(`https://www.instagram.com/p/${shortcode}/`, {
+          headers,
+          redirect: "manual",
+        });
+        if (!fallback.ok) {
+          const proxied = needsVideo ? new Response(fallback.body, fallback) : Response.json(media);
+          if (!needsVideo) await fallback.body?.cancel();
+          if (request.cf?.colo) proxied.headers.set("X-Embedly-Colo", request.cf.colo);
+          return proxied;
+        }
 
-      const page = new HTMLRewriter()
-        .on('script[type="application/json"][data-sjs]', {
-          element(element) {
-            chunks = [];
-            element.onEndTag(() => {
-              const script = chunks.join("");
-              if (!script.includes("xig_polaris_media")) return;
-              for (const item of JSON.parse(script).require?.[0]?.[3]?.[0]?.__bbox?.require ?? []) {
-                if (item[0] !== "RelayPrefetchedStreamCache") continue;
-                const candidate =
-                  item[3]?.[1]?.__bbox?.result?.data?.xig_polaris_media?.if_not_gated_logged_out;
-                if (
-                  candidate?.code === shortcode &&
-                  candidate.pk === media?.id &&
-                  candidate.user?.username === media?.owner?.username &&
-                  candidate.user?.is_private === false &&
-                  candidate.audience == null &&
-                  candidate.custom_list_info == null
-                ) {
-                  media = fromWebMedia(candidate);
-                  break;
+        const page = new HTMLRewriter()
+          .on('script[type="application/json"][data-sjs]', {
+            element(element) {
+              chunks = [];
+              element.onEndTag(() => {
+                const script = chunks.join("");
+                if (!script.includes("xig_polaris_media")) return;
+                for (const item of JSON.parse(script).require?.[0]?.[3]?.[0]?.__bbox?.require ??
+                  []) {
+                  if (item[0] !== "RelayPrefetchedStreamCache") continue;
+                  const candidate =
+                    item[3]?.[1]?.__bbox?.result?.data?.xig_polaris_media?.if_not_gated_logged_out;
+                  if (
+                    candidate?.code === shortcode &&
+                    candidate.pk === media?.id &&
+                    candidate.user?.username === media?.owner?.username &&
+                    candidate.user?.is_private === false &&
+                    candidate.audience == null &&
+                    candidate.custom_list_info == null
+                  ) {
+                    media = fromWebMedia(candidate);
+                    break;
+                  }
                 }
-              }
-            });
-          },
-          text(chunk) {
-            chunks.push(chunk.text);
-          },
-        })
-        .transform(fallback);
-      await page.body?.pipeTo(new WritableStream());
+              });
+            },
+            text(chunk) {
+              chunks.push(chunk.text);
+            },
+          })
+          .transform(fallback);
+        await page.body?.pipeTo(new WritableStream());
+      } catch (error) {
+        if (needsVideo) throw error;
+        media = originalMedia;
+        console.warn("Instagram timestamp lookup failed", error);
+      }
     }
 
     const proxied = media
