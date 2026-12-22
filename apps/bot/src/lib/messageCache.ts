@@ -4,6 +4,20 @@ import { createClient } from "redis";
 const MESSAGE_CACHE_TTL_SECONDS = Number(process.env.MESSAGE_CACHE_TTL_SECONDS ?? 60 * 60 * 24);
 const CACHE_URL = process.env.CACHE_URL ?? "redis://localhost:6379";
 
+const READ_MESSAGE = `
+local raw = redis.call('GET', KEYS[1])
+local entry = raw and cjson.decode(raw) or {botMessageIds = {}}
+assert(type(entry) == 'table' and type(entry.botMessageIds) == 'table', 'Invalid source message cache entry')
+for key, id in pairs(entry.botMessageIds) do
+  assert(type(key) == 'number' and type(id) == 'string', 'Invalid bot message ID')
+end
+local indexes = entry.botMessageIndexes or {}
+assert(type(indexes) == 'table', 'Invalid bot message indexes')
+for _, index in pairs(indexes) do
+  assert(type(index) == 'number' and index >= 0 and index == math.floor(index), 'Invalid bot message index')
+end
+`;
+
 interface SourceMessageCache {
   botMessageIds: string[];
   botMessageIndexes?: Record<string, number | undefined>;
@@ -34,23 +48,31 @@ export class MessageCache {
     const messageKey = this.getSourceMessageKey(sourceMessageId);
     const authorKey = this.getBotMessageAuthorKey(botMessageId);
     const sourceKey = this.getBotMessageSourceKey(botMessageId);
-    const existing = await this.getSourceMessage(sourceMessageId);
-    const botMessageIds = existing?.botMessageIds ?? [];
-    const botMessageIndexes = existing?.botMessageIndexes ?? {};
-
-    if (!botMessageIds.includes(botMessageId)) {
-      botMessageIds.push(botMessageId);
-    }
-    botMessageIndexes[botMessageId] = requestIndex;
-
-    await this.client
-      .multi()
-      .set(messageKey, JSON.stringify({ botMessageIds, botMessageIndexes }), {
-        EX: MESSAGE_CACHE_TTL_SECONDS,
-      })
-      .set(authorKey, authorId, { EX: MESSAGE_CACHE_TTL_SECONDS })
-      .set(sourceKey, sourceMessageId, { EX: MESSAGE_CACHE_TTL_SECONDS })
-      .exec();
+    await this.client.eval(
+      `${READ_MESSAGE}
+      local found = false
+      for _, id in ipairs(entry.botMessageIds) do
+        if id == ARGV[1] then found = true end
+      end
+      if not found then table.insert(entry.botMessageIds, ARGV[1]) end
+      indexes[ARGV[1]] = tonumber(ARGV[2])
+      entry.botMessageIndexes = indexes
+      redis.call('SET', KEYS[1], cjson.encode(entry), 'EX', ARGV[3])
+      redis.call('SET', KEYS[2], ARGV[4], 'EX', ARGV[3])
+      redis.call('SET', KEYS[3], ARGV[5], 'EX', ARGV[3])
+      return 1
+    `,
+      {
+        keys: [messageKey, authorKey, sourceKey],
+        arguments: [
+          botMessageId,
+          String(requestIndex),
+          String(MESSAGE_CACHE_TTL_SECONDS),
+          authorId,
+          sourceMessageId,
+        ],
+      },
+    );
   }
 
   public async getOriginalAuthorId(botMessageId: string) {
@@ -69,25 +91,26 @@ export class MessageCache {
       return;
     }
 
-    const sourceMessage = await this.getSourceMessage(sourceMessageId);
-    const botMessageIds = sourceMessage?.botMessageIds.filter((id) => id !== botMessageId) ?? [];
-    const botMessageIndexes = sourceMessage?.botMessageIndexes ?? {};
-    delete botMessageIndexes[botMessageId];
-    const transaction = this.client.multi().del(keys);
-
-    if (botMessageIds.length === 0) {
-      transaction.del(this.getSourceMessageKey(sourceMessageId));
-    } else {
-      transaction.set(
-        this.getSourceMessageKey(sourceMessageId),
-        JSON.stringify({ botMessageIds, botMessageIndexes }),
-        {
-          EX: MESSAGE_CACHE_TTL_SECONDS,
-        },
-      );
-    }
-
-    await transaction.exec();
+    await this.client.eval(
+      `${READ_MESSAGE}
+      for i = #entry.botMessageIds, 1, -1 do
+        if entry.botMessageIds[i] == ARGV[1] then table.remove(entry.botMessageIds, i) end
+      end
+      indexes[ARGV[1]] = nil
+      entry.botMessageIndexes = indexes
+      if #entry.botMessageIds == 0 then
+        redis.call('DEL', KEYS[1])
+      else
+        redis.call('SET', KEYS[1], cjson.encode(entry), 'KEEPTTL')
+      end
+      redis.call('DEL', KEYS[2], KEYS[3])
+      return 1
+    `,
+      {
+        keys: [this.getSourceMessageKey(sourceMessageId), ...keys],
+        arguments: [botMessageId],
+      },
+    );
   }
 
   public async getBotMessageIds(sourceMessageId: string) {
@@ -106,13 +129,14 @@ export class MessageCache {
   }
 
   public async clearBotMessageIndexes(sourceMessageId: string) {
-    const sourceMessage = await this.getSourceMessage(sourceMessageId);
-    if (!sourceMessage) return;
-
-    await this.client.set(
-      this.getSourceMessageKey(sourceMessageId),
-      JSON.stringify({ botMessageIds: sourceMessage.botMessageIds }),
-      { KEEPTTL: true, XX: true },
+    await this.client.eval(
+      `${READ_MESSAGE}
+      if not raw then return 0 end
+      entry.botMessageIndexes = nil
+      redis.call('SET', KEYS[1], cjson.encode(entry), 'KEEPTTL')
+      return 1
+    `,
+      { keys: [this.getSourceMessageKey(sourceMessageId)], arguments: [] },
     );
   }
 
