@@ -175,7 +175,7 @@ export const Twitter: Platform<"Twitter", APITwitterStatus, TwitterMeta> = {
   },
   async transform(raw, options) {
     const depth = options?.depth ?? 0;
-    const includeContext = depth < MAX_CONTEXT_DEPTH;
+    const includeContext = options?.includeContext !== false && depth < MAX_CONTEXT_DEPTH;
     const text = raw.article?.preview_text ?? enrichText(raw.raw_text) ?? raw.text;
     const media = raw.article
       ? [{ url: raw.article.cover_media.media_info.original_img_url, type: "photo" }]

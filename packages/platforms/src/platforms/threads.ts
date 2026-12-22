@@ -217,7 +217,9 @@ export const Threads: Platform<
         reposts: raw.text_post_app_info.reshare_count ?? undefined,
       },
       reply_to:
-        depth < 1 && parent ? await this.transform([parent], { depth: depth + 1 }) : undefined,
+        options?.includeContext !== false && depth < 1 && parent
+          ? await this.transform([parent], { depth: depth + 1 })
+          : undefined,
       url: `https://threads.net/@${raw.user.username}/post/${raw.code}`,
       timestamp: raw.taken_at,
       community_note: raw.media_overlay_info?.buttons?.[0].text,

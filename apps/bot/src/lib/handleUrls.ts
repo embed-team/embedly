@@ -316,7 +316,14 @@ export async function handleUrls(
               },
               async (apiSpan) => {
                 const response = await container.api.platforms.scrape.$post(
-                  { json: { platform, id, force: force ?? false } },
+                  {
+                    json: {
+                      platform,
+                      id,
+                      force: force ?? false,
+                      includeContext: !(flags?.SourceOnly || flags?.MediaOnly),
+                    },
+                  },
                   {
                     headers: injectTraceHeaders({
                       Authorization: `Bearer ${process.env.EMBEDLY_AUTH_SECRET}`,

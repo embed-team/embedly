@@ -44,7 +44,7 @@ export const TruthSocial: Platform<"TruthSocial", TruthSocialStatus, {}> = {
   },
   async transform(raw, options) {
     const depth = options?.depth ?? 0;
-    const includeContext = depth < MAX_CONTEXT_DEPTH;
+    const includeContext = options?.includeContext !== false && depth < MAX_CONTEXT_DEPTH;
     const text = stripHtml(raw.content);
 
     return {
