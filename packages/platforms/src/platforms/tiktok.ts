@@ -71,9 +71,17 @@ export const TikTok: Platform<"TikTok", TikTokItem, {}> = {
       "agw-js-conv": "str",
     });
 
+    let retriedForbidden = false;
     for (;;) {
       const resp = await fetch(url, { method: "GET", headers });
-      if (!resp.ok) throw { code: resp.status, message: resp.statusText };
+      if (!resp.ok) {
+        if (resp.status === 403 && !retriedForbidden) {
+          retriedForbidden = true;
+          await resp.body?.cancel();
+          continue;
+        }
+        throw { code: resp.status, message: resp.statusText };
+      }
 
       // SAFETY: TikTok player payload is checked against live video, photo, and error responses.
       const data = (await resp.json()) as TikTokPlayerResponse;
@@ -94,6 +102,13 @@ export const TikTok: Platform<"TikTok", TikTokItem, {}> = {
       const item = data.items?.find((item) => item.id_str === tiktok_id);
       if (!item) {
         const result = data.results?.find((result) => result.id_str === tiktok_id);
+        if (result?.code === "nil_core_data") {
+          throw {
+            code: 404,
+            reason: "tiktok.post_unavailable",
+            message: data.status_msg || result.code,
+          };
+        }
         throw {
           code: data.status_code || 500,
           message: data.status_msg || (result?.code ?? "TikTok player API returned no item data"),

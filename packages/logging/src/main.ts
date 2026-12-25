@@ -73,6 +73,13 @@ export const EmbedlyErrors = {
     detail: "Instagram isn't making this post available without login.",
     status: 404,
   },
+  TikTokPostUnavailable: {
+    type: "tiktok.post_unavailable",
+    title: "Post unavailable.",
+    detail:
+      "TikTok isn't making this post available. It may be deleted, private, or blocked in your region.",
+    status: 404,
+  },
   InstagramMediaUnavailable: {
     type: "platform.fetch_failed",
     title: "Couldn't load this post.",
