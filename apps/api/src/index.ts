@@ -261,6 +261,11 @@ const app = new Hono<{ Bindings: CloudflareBindings }>()
             } else if (errorContext.upstream_reason === "instagram.media_unavailable") {
               event = EmbedlyErrors.InstagramMediaUnavailable;
             }
+          } else if (
+            platform === "TikTok" &&
+            errorContext.upstream_reason === "tiktok.post_unavailable"
+          ) {
+            event = EmbedlyErrors.TikTokPostUnavailable;
           }
           const problem = createProblem(event, {
             request_id: requestId,
