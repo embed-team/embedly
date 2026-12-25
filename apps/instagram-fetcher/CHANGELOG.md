@@ -1,5 +1,12 @@
 # @embedly/instagram-fetcher
 
+## 0.23.2
+
+### Patch Changes
+
+- Updated dependencies [[`8ffa22a`](https://github.com/embed-team/embedly/commit/8ffa22a0664002fbaa7684f9533a74fb65b46239)]:
+  - @embedly/platforms@0.23.2
+
 ## 0.23.1
 
 ### Patch Changes
